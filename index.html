@@ -56,6 +56,7 @@ input.code{text-transform:uppercase;letter-spacing:4px;font-family:Anton;font-si
 .btn.alt{background:var(--card);color:var(--ink);box-shadow:5px 5px 0 var(--ink)}
 .btn[disabled]{opacity:.35;pointer-events:none}
 .spacer{flex:1}
+.mmk{margin-top:14px;text-align:center;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut)}.mmk a{color:inherit;text-decoration:none;padding:8px;display:inline-block}
 .bigcode{font-family:Anton;font-size:72px;letter-spacing:8px;text-align:center;background:var(--yel);border:3px solid var(--ink);margin:10px 0;padding:4px 0}
 .duo{border:3px solid var(--ink);background:var(--card);padding:12px 14px;margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .duo.mine{background:var(--yel)}
@@ -211,7 +212,7 @@ h1 em{box-decoration-break:clone;-webkit-box-decoration-break:clone}
 <body>
 <div id="app"></div>
 <script>
-const BUILD='b1796493859';
+const BUILD='b1796497000';
 const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
 const $ = s => document.querySelector(s);
@@ -358,7 +359,8 @@ function viewEnter(force){
     <label>Your name</label><input id="nm" maxlength="24" autocomplete="off" placeholder="What your partner calls you">
     <div id="nh" class="hint"></div>
     <div class="spacer"></div>
-    <button class="btn" id="go">I'm in</button>`);
+    <button class="btn" id="go">I'm in</button>
+    <p class="mmk"><a href="https://mmkuh.com" target="_blank" rel="noopener">An MMKUH company</a></p>`);
   let t; $('#nm').oninput = () => { clearTimeout(t); const v=$('#nm').value.trim(); if(!v){$('#nh').textContent='';return}
     t=setTimeout(async()=>{ const ok = await rpc('cg_name_ok',{p_name:v}).catch(()=>true);
       $('#nh').className='hint '+(ok?'ok':'bad'); $('#nh').textContent= ok?'Name is yours.':'Taken. Get creative.'; },350); };
@@ -416,7 +418,8 @@ function viewHome(fresh){
     <input id="jc" class="code" maxlength="4" autocomplete="off" placeholder="ABCD">
     <button class="btn alt" id="join">Join</button>
     ${standalone?'':`<div class="tip"><b>Save it to your Home Screen</b> so you stay you. ${ios?'Tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.':'Open your browser menu and tap <b>Add to Home screen</b> or <b>Install app</b>.'} If you skip this, clearing your browser could make you a brand-new player.</div>`}
-    <div class="spacer"></div>`);
+    <div class="spacer"></div>
+    <p class="mmk"><a href="https://mmkuh.com" target="_blank" rel="noopener">An MMKUH company</a></p>`);
   rpc('cg_drop_info',{}).then(d=>{ const el=$('#drop'); if(el && d && d.today>0){ el.innerHTML=`<b>Today's drop</b><span>${d.today} brand-new questions just landed. They show up first in your next game.</span>`; el.hidden=false; } }).catch(()=>{});
   $('#new').onclick = async () => { const r = await rpc('cg_create',{p_token:token,p_rounds:8}); if(r.ok){ openGame(r.code) } };
   $('#join').onclick = async () => {
