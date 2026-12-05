@@ -212,7 +212,7 @@ h1 em{box-decoration-break:clone;-webkit-box-decoration-break:clone}
 <body>
 <div id="app"></div>
 <script>
-const BUILD='b1796497000';
+const BUILD='b1796507283';
 const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
 const $ = s => document.querySelector(s);
@@ -360,6 +360,7 @@ function viewEnter(force){
     <div id="nh" class="hint"></div>
     <div class="spacer"></div>
     <button class="btn" id="go">I'm in</button>
+    <button class="link" id="restore">Played before? Restore my player</button>
     <p class="mmk"><a href="https://mmkuh.com" target="_blank" rel="noopener">An MMKUH company</a></p>`);
   let t; $('#nm').oninput = () => { clearTimeout(t); const v=$('#nm').value.trim(); if(!v){$('#nh').textContent='';return}
     t=setTimeout(async()=>{ const ok = await rpc('cg_name_ok',{p_name:v}).catch(()=>true);
@@ -372,6 +373,7 @@ function viewEnter(force){
       token=r.token; store.set('oh_token',token); me={id:r.id,name:r.name}; history.replaceState(null,'',location.pathname); viewHome(true);
     }catch(e){ toast('Connection hiccup. Try again.'); b.disabled=false; }
   };
+  $('#restore').onclick=viewRestore;
 }
 
 
@@ -404,6 +406,23 @@ function viewInstall(){
   $('#skipInst').onclick=()=>{ store.set('oh_install_skip','1'); viewEnter(true); };
 }
 
+
+function viewRestore(){
+  render(`
+    <h1>Welcome <em>back</em>.</h1>
+    <p class="sub">Enter the 6-character restore code from your old home screen to get your name, scores and history back.</p>
+    <label>Restore code</label><input id="rc" class="code" maxlength="8" autocomplete="off" placeholder="ABC123">
+    <div class="spacer"></div>
+    <button class="btn" id="rgo">Restore</button>
+    <button class="link" id="rback">I'm new here</button>`);
+  $('#rback').onclick=()=>viewEnter(true);
+  $('#rgo').onclick=async()=>{ const b=$('#rgo'); b.disabled=true;
+    try{ const r=await rpc('cg_restore',{p_code:$('#rc').value});
+      if(!r.ok){ toast("That code doesn't match a player."); b.disabled=false; return; }
+      token=r.token; store.set('oh_token',token); me={id:r.id,name:r.name}; toast('Welcome back, '+r.name+'!'); viewHome(true);
+    }catch(e){ toast('Connection hiccup. Try again.'); b.disabled=false; } };
+}
+
 /* ---------- home ---------- */
 function viewHome(fresh){
   curView='home';
@@ -412,6 +431,7 @@ function viewHome(fresh){
   render(`
     <h1>Hey, <em>${esc(me.name)}</em>.</h1>
     <div id="drop" class="dropb" hidden></div>
+    ${me.restore?`<p class="sub" style="font-size:13px;margin-top:6px">Your restore code: <b style="font-family:Anton,Impact,sans-serif;letter-spacing:2px;color:var(--ink)">${esc(me.restore)}</b>. Screenshot it. It brings your player back on a new phone.</p>`:''}
     <p class="sub">One of you starts a game, the other joins with the code. Sit apart. No peeking.</p>
     <button class="btn" id="new">Start a game</button>
     <label>Or join with a code</label>
@@ -723,7 +743,7 @@ setInterval(checkUpdate, 60000);
   try{
     const r = await rpc('cg_me',{p_token:token});
     if(!r.ok){ store.del('oh_token'); token=null; return viewEnter(); }
-    me={id:r.id,name:r.name};
+    me={id:r.id,name:r.name,restore:r.restore};
     if(r.game) openGame(r.game); else viewHome();
   }catch(e){ render(`<h1>No signal.</h1><p class="sub">Couldn't reach the game. Check your connection.</p><button class="btn" onclick="location.reload()">Try again</button>`); }
 })();
