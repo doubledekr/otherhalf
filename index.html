@@ -186,7 +186,8 @@ body.rx #app{padding-bottom:12px !important}
 .drum span{font-weight:800;color:var(--mut)}
 @keyframes pulse{from{transform:scale(.92)}to{transform:scale(1.06)}}
 .intro{inset:auto;top:0;left:0;right:0;bottom:calc(-60px - env(safe-area-inset-bottom,0px));padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
-html{background:var(--paper)}
+html{background-color:var(--paper);background-image:radial-gradient(rgba(0,0,0,.06) 1px,transparent 1px);background-size:4px 4px;min-height:100%}
+body{background:transparent !important}
 .dropb{display:flex;flex-direction:column;gap:2px;border:3px solid var(--ink);background:var(--yel);padding:10px 12px;margin:4px 0 4px;box-shadow:4px 4px 0 var(--red)}
 .dropb b{font-family:Anton,Impact,sans-serif;font-size:20px;text-transform:uppercase}.dropb span{font-weight:700;font-size:13px}
 .prompt{position:relative}
@@ -212,7 +213,7 @@ h1 em{box-decoration-break:clone;-webkit-box-decoration-break:clone}
 <body>
 <div id="app"></div>
 <script>
-const BUILD='b1796507283';
+const BUILD='b1796507506';
 const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
 const $ = s => document.querySelector(s);
