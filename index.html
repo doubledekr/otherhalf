@@ -208,12 +208,21 @@ html[class*=splash-] #rbar *,html[class*=splash-] #app>*{visibility:hidden}
 #oneTap[hidden]{display:none}
 h1{line-height:1.14}
 h1 em{box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.slowlist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.slowlist:empty{display:none}
+.slowg{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:3px solid var(--ink);background:var(--card);padding:10px 12px;font:inherit;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+.slowg b{font-size:16px}.slowg span{font-size:13px;font-weight:700;color:var(--mut)}
+.slowg.turn{background:var(--yel);box-shadow:3px 3px 0 var(--red)}.slowg.turn span{color:var(--ink)}
+.recap{display:flex;flex-direction:column;gap:2px;border:3px solid var(--ink);background:var(--card);padding:8px 12px;margin:6px 0 4px;font-size:13px;font-weight:700}
+.recap b{font-family:Anton,Impact,sans-serif;font-size:18px;text-transform:uppercase;color:var(--mut)}
+.recap.hit{background:var(--yel)}.recap.hit b{color:var(--red)}
+.btn small{font-size:12px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
-const BUILD='b1796507506';
+const BUILD='b1796513971';
 const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
 const $ = s => document.querySelector(s);
@@ -424,6 +433,50 @@ function viewRestore(){
     }catch(e){ toast('Connection hiccup. Try again.'); b.disabled=false; } };
 }
 
+
+/* ---------- slow games + notifications ---------- */
+const isSlow = () => !!(st && st.mode==='slow');
+const timerBar = () => isSlow() ? '' : '<div class="timer"><i id="tb"></i></div>';
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOn = () => pushSupported() && Notification.permission==='granted' && store.get('oh_push')==='1';
+function b64u(s){ const p='='.repeat((4-s.length%4)%4), b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(b,c=>c.charCodeAt(0)); }
+let swReg=null;
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').then(r=>{ swReg=r; if(Notification && Notification.permission==='granted') enablePush(true); }).catch(()=>{}); }
+async function enablePush(quiet){
+  try{
+    if(!pushSupported()){ if(!quiet) toast(standalone?'This phone can\'t do notifications.':'Add Other Half to your Home Screen first, then turn these on.'); return false; }
+    const perm = Notification.permission==='granted' ? 'granted' : await Notification.requestPermission();
+    if(perm!=='granted'){ if(!quiet) toast('Notifications are off in your settings.'); return false; }
+    const reg = swReg || await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if(!sub){ const key = await rpc('cg_push_key',{}); sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(key)}); }
+    await rpc('cg_push_save',{p_token:token,p_sub:sub.toJSON()});
+    store.set('oh_push','1'); if(!quiet){ toast('Notifications on.'); SND.play('match'); }
+    return true;
+  }catch(e){ if(!quiet) toast('Couldn\'t turn on notifications.'); return false; }
+}
+const pushPrompt = () => pushOn() ? '' : `<button class="btn alt" id="pushBtn" style="margin-top:10px">🔔 Turn on notifications</button>`;
+function wirePush(after){ const b=$('#pushBtn'); if(b) b.onclick=async()=>{ if(await enablePush()){ b.remove(); after&&after(); } }; }
+
+function recap(){
+  const p=st.prev; if(!p) return '';
+  sfxOnce('recap'+p.id, p.kind==='worse' ? (p.hits>=3?'match':'miss') : (p.hit?'match':'miss'));
+  if(p.kind==='worse') return `<div class="recap ${p.hits>=3?'hit':''}"><b>Round ${p.no}: Worse Edition, ${p.hits} of ${p.total}</b><span>${p.hits>=3?'You two get each other.':'Room for improvement.'}</span></div>`;
+  return `<div class="recap ${p.hit?'hit':''}"><b>Round ${p.no}: ${p.hit?'Match!':'Miss'}</b><span>${esc(p.prompt)}</span>
+    <span>You: ${esc(p.mine||'(nothing)')}${p.hit?'':` · ${esc(partnerName())}: ${esc(p.theirs||'(nothing)')}`}</span></div>`;
+}
+
+async function loadSlowList(){
+  const box=$('#slowList'); if(!box) return;
+  let list=[]; try{ list=await rpc('cg_my_games',{p_token:token}); }catch(e){ return; }
+  if(!$('#slowList')) return;
+  box.innerHTML = list.length ? list.map(g=>{
+    const st2 = g.status==='finished' ? 'Finished' : g.status==='lobby' ? 'Waiting for your partner to join' : g.turn ? 'Your turn' : `Waiting on ${esc(g.partner||'your partner')}`;
+    return `<button class="slowg ${g.turn&&g.status!=='finished'?'turn':''}" data-c="${esc(g.code)}"><b>${g.partner?'With '+esc(g.partner):'Game '+esc(g.code)}</b><span>${g.status==='finished'?'':`Round ${g.no||1} of ${g.rounds} · `}${st2}</span></button>`; }).join('')
+    : '';
+  box.querySelectorAll('.slowg').forEach(b=>b.onclick=()=>openGame(b.dataset.c));
+}
+
 /* ---------- home ---------- */
 function viewHome(fresh){
   curView='home';
@@ -435,6 +488,9 @@ function viewHome(fresh){
     ${me.restore?`<p class="sub" style="font-size:13px;margin-top:6px">Your restore code: <b style="font-family:Anton,Impact,sans-serif;letter-spacing:2px;color:var(--ink)">${esc(me.restore)}</b>. Screenshot it. It brings your player back on a new phone.</p>`:''}
     <p class="sub">One of you starts a game, the other joins with the code. Sit apart. No peeking.</p>
     <button class="btn" id="new">Start a game</button>
+    <button class="btn alt" id="slow">Start a slow game <small style="font-weight:700;text-transform:none;letter-spacing:0">· no timer, play all day</small></button>
+    <div id="slowList" class="slowlist"></div>
+    ${pushPrompt()}
     <label>Or join with a code</label>
     <input id="jc" class="code" maxlength="4" autocomplete="off" placeholder="ABCD">
     <button class="btn alt" id="join">Join</button>
@@ -443,6 +499,10 @@ function viewHome(fresh){
     <p class="mmk"><a href="https://mmkuh.com" target="_blank" rel="noopener">An MMKUH company</a></p>`);
   rpc('cg_drop_info',{}).then(d=>{ const el=$('#drop'); if(el && d && d.today>0){ el.innerHTML=`<b>Today's drop</b><span>${d.today} brand-new questions just landed. They show up first in your next game.</span>`; el.hidden=false; } }).catch(()=>{});
   $('#new').onclick = async () => { const r = await rpc('cg_create',{p_token:token,p_rounds:8}); if(r.ok){ openGame(r.code) } };
+  $('#slow').onclick = async () => { const r = await rpc('cg_slow_start',{p_token:token}); if(!r.ok) return;
+    if(r.paired){ toast(`Slow game started with ${r.partner}. Answer now, they'll get a ping.`); if(!pushOn()) enablePush(true); }
+    openGame(r.code); };
+  loadSlowList(); wirePush();
   $('#join').onclick = async () => {
     const c=$('#jc').value.trim(); if(!c) return;
     const r = await rpc('cg_join',{p_token:token,p_code:c});
@@ -538,7 +598,7 @@ function header(){ const r=st.round; const me=r.subject===st.me;
     : me ? {cls:'spot', big:'Spotlight: you', small:`Answer honestly. ${esc(partnerName())} is guessing.`}
          : {cls:'spot', big:`Spotlight: ${esc(r.subject_name)}`, small:`Guess what ${esc(r.subject_name)} really picked.`};
   if(r.phase==='pick' && !r.mypick) introOnce(r.id, mode);
-  return `<div class="tag" style="display:flex;justify-content:space-between"><span>Round ${r.no} of ${st.rounds}</span><span>${myTeam().score} pts</span></div>
+  return `<div class="tag" style="display:flex;justify-content:space-between"><span>${isSlow()?'Slow game · ':''}Round ${r.no} of ${st.rounds}</span><span>${myTeam().score} pts</span></div>
   <div class="mode ${mode.cls}"><b>${mode.big}</b><span>${mode.small}</span></div>
   <div class="prompt ${mode.cls}">${r.fresh?'<span class="fresh">New today</span>':''}${esc(r.prompt)}</div>`; }
 const introSeen=new Set();
@@ -551,8 +611,8 @@ function introOnce(id,mode){ if(introSeen.has(id)) return; introSeen.add(id);
 function viewPick(){
   const r=st.round; if(!r.options) return;
   if(!r.options.some(o=>o.id===sel)) sel=null;
-  sfxOnce('deal'+r.id,'deal'); SND.start(); curView='pick'+r.id;
-  render(`${header()}<div class="timer"><i id="tb"></i></div>
+  sfxOnce('deal'+r.id,'deal'); if(!isSlow()) SND.start(); curView='pick'+r.id;
+  render(`${header()}${isSlow()?recap():''}${timerBar()}
     <div class="who">${!r.spotlight?`Swipe, then pick the card <em>you and ${esc(partnerName())}</em> would both pick.`:r.subject===st.me?`Pick <em>your</em> real answer. ${esc(partnerName())} is trying to guess it.`:`What would <em>${esc(r.subject_name)}</em> pick? Match their answer to score.`}</div>
     <div class="strip" id="strip">${r.options.map(o=>`<div class="ans ${o.id===sel?'sel':''}" data-id="${o.id}"><span>${esc(o.body)}</span><span class="brand">Other Half</span></div>`).join('')}</div>
     <div class="dots" id="dots">${r.options.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>
@@ -568,19 +628,21 @@ function viewPick(){
 function viewWaiting(){
   const r=st.round; const picked = r.kind==='worse' ? {body: (r.subject===st.me?'Your 5 answers are in.':'Your 5 guesses are in.')} : (r.options||[]).find(o=>o.id===r.mypick); curView='wait'+r.id;
   const ppl = st.teams.flatMap(t=>t.players);
-  render(`${header()}<div class="timer"><i id="tb"></i></div>
+  render(`${header()}${timerBar()}
     <div class="wait"><div class="lock">Locked.</div><p class="sub">${!r.spotlight?`Your pick. Fingers crossed ${esc(partnerName())} lands here too:`:r.subject===st.me?`Your answer. Let's see if ${esc(partnerName())} knows you:`:`Your guess for ${esc(r.subject_name)}:`}</p></div>
     <div class="mine-pick">${esc(picked&&picked.body)}</div>
     <div class="status" id="ppl">${ppl.map(p=>`<span class="${p.picked?'done':''}">${esc(p.name)}${p.picked?' ✓':''}</span>`).join('')}</div>
+    ${isSlow()?`<p class="sub" style="text-align:center;margin-top:8px">No rush. ${esc(partnerName())} gets a ping, and you'll get one when the results are in.</p>${pushPrompt()}<button class="btn alt" id="toHome">Back to my games</button>`:''}
     <div class="spacer"></div>
     <button class="link" id="chg">Change my pick</button>`);
-  updateTimer();
+  updateTimer(); wirePush();
+  const th=$('#toHome'); if(th) th.onclick=()=>viewHome();
   $('#chg').onclick=()=>{ sel=r.mypick; viewPick(); };
 }
 
 function viewVote(){
   const r=st.round; const others=st.teams.filter(t=>!t.mine); curView='vote'+r.id+(r.myvote||'');
-  render(`${header()}<div class="timer"><i id="tb"></i></div>
+  render(`${header()}${timerBar()}
     <div class="who">Vote for the <em>funniest</em> duo. Doesn't change the score; it crowns the Funniest Couple at the end.</div>
     ${others.map(t=>`<div class="vote ${r.myvote===t.id?'sel':''}" data-team="${t.id}"><small>${t.players.map(p=>esc(p.name)).join(' + ')}</small>
       ${(t.picks||[]).map(p=>`<div>“${esc(p.card)}”</div>`).join('')||'<div>(no picks, cowards)</div>'}</div>`).join('')}
@@ -597,10 +659,10 @@ let worseRound=null, worseAns=[];
 function viewWorse(){
   const r=st.round; if(!r.pairs) return;
   if(worseRound!==r.id){ worseRound=r.id; worseAns=[]; }
-  sfxOnce('deal'+r.id,'deal'); SND.start(); curView='pick'+r.id;
+  sfxOnce('deal'+r.id,'deal'); if(!isSlow()) SND.start(); curView='pick'+r.id;
   const i=worseAns.length, pair=r.pairs[i];
   if(!pair) return;
-  render(`${header()}<div class="timer"><i id="tb"></i></div>
+  render(`${header()}${timerBar()}
     <div class="who">Pair <em>${i+1} of ${r.pairs.length}</em>. ${r.subject===st.me?'Which would you hate more?':'Which would '+esc(r.subject_name)+' hate more?'}</div>
     <div class="wpair">
       <button class="wopt" data-c="0">${esc(pair[0])}</button>
@@ -745,6 +807,8 @@ setInterval(checkUpdate, 60000);
     const r = await rpc('cg_me',{p_token:token});
     if(!r.ok){ store.del('oh_token'); token=null; return viewEnter(); }
     me={id:r.id,name:r.name,restore:r.restore};
+    const deep = (new URLSearchParams(location.search).get('g')||'').toUpperCase();
+    if(deep){ history.replaceState(null,'',location.pathname); return openGame(deep); }
     if(r.game) openGame(r.game); else viewHome();
   }catch(e){ render(`<h1>No signal.</h1><p class="sub">Couldn't reach the game. Check your connection.</p><button class="btn" onclick="location.reload()">Try again</button>`); }
 })();
