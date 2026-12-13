@@ -217,12 +217,29 @@ h1 em{box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .recap b{font-family:Anton,Impact,sans-serif;font-size:18px;text-transform:uppercase;color:var(--mut)}
 .recap.hit{background:var(--yel)}.recap.hit b{color:var(--red)}
 .btn small{font-size:12px}
+:root{--blu:#2b5cff}
+.mode.rank{background:var(--blu);color:#fff}
+.prompt.rank{background:#fff;color:var(--ink);border:4px solid var(--blu);box-shadow:6px 6px 0 var(--ink)}
+.intro.rank{background:var(--blu);color:#fff}
+html.splash-rank,html.splash-rank body{background:var(--blu)}
+html.splash-rank #rbar,html.splash-rank #app{background:var(--blu);border-color:var(--blu)}
+.rsteps{display:flex;gap:6px;margin:6px 0 2px;font:800 12px Inter;text-transform:uppercase;letter-spacing:.5px}
+.rsteps span{flex:1;text-align:center;padding:5px;border:2px solid var(--ink);background:var(--card);color:var(--mut)}
+.rsteps span.on{background:var(--blu);color:#fff}.rsteps span.done{background:var(--yel);color:var(--ink)}
+.rlist{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;justify-content:center}
+.ritem{display:flex;align-items:center;gap:12px;font:800 clamp(16px,4.6vw,20px)/1.25 Inter;text-align:left;padding:12px 14px;border:3px solid var(--ink);background:var(--card);box-shadow:4px 4px 0 var(--ink);cursor:pointer;color:var(--ink)}
+.ritem.set{background:var(--yel);box-shadow:4px 4px 0 var(--blu)}
+.rnum{flex:0 0 34px;height:34px;display:grid;place-items:center;border:3px solid var(--ink);background:#fff;font-family:Anton,Impact,sans-serif;font-size:20px}
+.ritem.set .rnum{background:var(--blu);color:#fff}
+.rcol{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.rcol>b{font:900 12px Inter;text-transform:uppercase;letter-spacing:.5px;margin-top:4px}
+.btn+.link,.link+.btn{margin-top:6px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
-const BUILD='b1796513971';
+const BUILD='b1797127951';
 const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
 const $ = s => document.querySelector(s);
@@ -461,6 +478,8 @@ function wirePush(after){ const b=$('#pushBtn'); if(b) b.onclick=async()=>{ if(a
 function recap(){
   const p=st.prev; if(!p) return '';
   sfxOnce('recap'+p.id, p.kind==='worse' ? (p.hits>=3?'match':'miss') : (p.hit?'match':'miss'));
+  if(p.kind==='rank'){ const good=p.hits+p.their_hits>=5; sfxOnce('recapR'+p.id, good?'match':'miss');
+    return `<div class="recap ${good?'hit':''}"><b>Round ${p.no}: Rank It</b><span>${esc(p.prompt||'')}</span><span>You got ${p.hits} of 4 of ${esc(partnerName())}'s order · ${esc(partnerName())} got ${p.their_hits} of 4 of yours</span></div>`; }
   if(p.kind==='worse') return `<div class="recap ${p.hits>=3?'hit':''}"><b>Round ${p.no}: Worse Edition, ${p.hits} of ${p.total}</b><span>${p.hits>=3?'You two get each other.':'Room for improvement.'}</span></div>`;
   return `<div class="recap ${p.hit?'hit':''}"><b>Round ${p.no}: ${p.hit?'Match!':'Miss'}</b><span>${esc(p.prompt)}</span>
     <span>You: ${esc(p.mine||'(nothing)')}${p.hit?'':` · ${esc(partnerName())}: ${esc(p.theirs||'(nothing)')}`}</span></div>`;
@@ -550,6 +569,7 @@ function route(){
   if(s.status==='lobby') return viewLobby();
   if(s.status==='finished') return viewFinal();
   if(r.kind==='worse'){ if(r.phase==='pick') return r.mypick ? viewWaiting() : viewWorse(); return viewWorseReveal(); }
+  if(r.kind==='rank'){ if(r.phase==='pick') return r.mypick ? viewWaiting() : viewRank(); return viewRankReveal(); }
   if(r.phase==='pick') return r.mypick ? viewWaiting() : viewPick();
   if(r.phase==='vote') return viewVote();
   return viewReveal();
@@ -592,7 +612,8 @@ function viewLobby(){
 }
 
 function header(){ const r=st.round; const me=r.subject===st.me;
-  const mode = r.kind==='worse' ? (me ? {cls:'worse', big:'Worse Edition', small:`Surprise round! Tap what you'd hate more. ${esc(partnerName())} is guessing.`}
+  const mode = r.kind==='rank' ? {cls:'rank', big:'Rank It', small:`Rank them your way, then guess ${esc(partnerName())}'s order.`}
+    : r.kind==='worse' ? (me ? {cls:'worse', big:'Worse Edition', small:`Surprise round! Tap what you'd hate more. ${esc(partnerName())} is guessing.`}
                                        : {cls:'worse', big:'Worse Edition', small:`Surprise round! Which would ${esc(r.subject_name)} hate more?`})
     : !r.spotlight ? {cls:'team', big:'Team round', small:'You both pick the same card. Match to score.'}
     : me ? {cls:'spot', big:'Spotlight: you', small:`Answer honestly. ${esc(partnerName())} is guessing.`}
@@ -626,10 +647,10 @@ function viewPick(){
 }
 
 function viewWaiting(){
-  const r=st.round; const picked = r.kind==='worse' ? {body: (r.subject===st.me?'Your 5 answers are in.':'Your 5 guesses are in.')} : (r.options||[]).find(o=>o.id===r.mypick); curView='wait'+r.id;
+  const r=st.round; const picked = r.kind==='rank' ? {body:'Your ranking and your guess are in.'} : r.kind==='worse' ? {body: (r.subject===st.me?'Your 5 answers are in.':'Your 5 guesses are in.')} : (r.options||[]).find(o=>o.id===r.mypick); curView='wait'+r.id;
   const ppl = st.teams.flatMap(t=>t.players);
   render(`${header()}${timerBar()}
-    <div class="wait"><div class="lock">Locked.</div><p class="sub">${!r.spotlight?`Your pick. Fingers crossed ${esc(partnerName())} lands here too:`:r.subject===st.me?`Your answer. Let's see if ${esc(partnerName())} knows you:`:`Your guess for ${esc(r.subject_name)}:`}</p></div>
+    <div class="wait"><div class="lock">Locked.</div><p class="sub">${r.kind==='rank'?`Let's see how well ${esc(partnerName())} knows your order:`:!r.spotlight?`Your pick. Fingers crossed ${esc(partnerName())} lands here too:`:r.subject===st.me?`Your answer. Let's see if ${esc(partnerName())} knows you:`:`Your guess for ${esc(r.subject_name)}:`}</p></div>
     <div class="mine-pick">${esc(picked&&picked.body)}</div>
     <div class="status" id="ppl">${ppl.map(p=>`<span class="${p.picked?'done':''}">${esc(p.name)}${p.picked?' ✓':''}</span>`).join('')}</div>
     ${isSlow()?`<p class="sub" style="text-align:center;margin-top:8px">No rush. ${esc(partnerName())} gets a ping, and you'll get one when the results are in.</p>${pushPrompt()}<button class="btn alt" id="toHome">Back to my games</button>`:''}
@@ -637,7 +658,7 @@ function viewWaiting(){
     <button class="link" id="chg">Change my pick</button>`);
   updateTimer(); wirePush();
   const th=$('#toHome'); if(th) th.onclick=()=>viewHome();
-  $('#chg').onclick=()=>{ sel=r.mypick; viewPick(); };
+  $('#chg').onclick=()=>{ if(r.kind==='rank'){ rankRound=null; return viewRank(); } sel=r.mypick; viewPick(); };
 }
 
 function viewVote(){
@@ -653,6 +674,53 @@ function viewVote(){
 
 const hitLines=['Soulmates. Disgusting.','Same brain cell.','Get a room.','Telepathic menaces.'];
 const missLines=['Who even are you?','Couples therapy, aisle 3.','Strangers, apparently.','Yikes. Big yikes.'];
+
+
+/* ---------- Rank It: rank 4 things your way, then guess your partner's order ---------- */
+let rankRound=null, rankStep='mine', rankMine=[], rankGuess=[];
+function viewRank(){
+  const r=st.round; if(!r.items) return;
+  if(rankRound!==r.id){ rankRound=r.id; rankStep='mine'; rankMine=[]; rankGuess=[]; }
+  sfxOnce('deal'+r.id,'deal'); if(!isSlow()) SND.start(); curView='pick'+r.id;
+  const order = rankStep==='mine' ? rankMine : rankGuess, full = order.length===r.items.length, pn=esc(partnerName());
+  render(`${header()}${isSlow()?recap():''}${timerBar()}
+    <div class="rsteps"><span class="${rankStep==='mine'?'on':'done'}">1 · Your order</span><span class="${rankStep==='guess'?'on':''}">2 · Guess ${pn}'s</span></div>
+    <div class="who">${rankStep==='mine'?'Tap them in order, <em>your favorite first</em>.':`Now tap them the way <em>${pn}</em> ranked them.`} Tap again to undo.</div>
+    <div class="rlist">${r.items.map((it,i)=>{ const k=order.indexOf(i);
+      return `<button class="ritem ${k>=0?'set':''}" data-i="${i}"><span class="rnum">${k>=0?k+1:''}</span><span>${esc(it)}</span></button>`; }).join('')}</div>
+    <div class="spacer"></div>
+    ${rankStep==='guess'?'<button class="link" id="rback">Back to my order</button>':''}
+    <button class="btn" id="rgo" ${full?'':'disabled'}>${rankStep==='mine'?`Next: guess ${pn}'s order`:'Lock it in'}</button>`);
+  updateTimer();
+  document.querySelectorAll('.ritem').forEach(b=>b.onclick=()=>{ const i=+b.dataset.i, k=order.indexOf(i);
+    if(k>=0) order.splice(k,1); else order.push(i);
+    SND.play('tap'); navigator.vibrate?.(10); viewRank(); });
+  const bk=$('#rback'); if(bk) bk.onclick=()=>{ rankStep='mine'; viewRank(); };
+  $('#rgo').onclick=async()=>{
+    if(rankStep==='mine'){ rankStep='guess'; SND.play('tap'); return viewRank(); }
+    $('#rgo').disabled=true; SND.play('lock');
+    const res=await rpc('cg_rank',{p_token:token,p_round:r.id,p_mine:rankMine,p_guess:rankGuess}).catch(()=>null);
+    if(!res||!res.ok) toast('Too late for that round.');
+    lastKey=''; tick(); };
+}
+function viewRankReveal(){
+  if(revealGate(viewRankReveal)) return;
+  const r=st.round, t=myTeam(), rk=t.rank||{}, mine=rk[st.me]||{}, pid=Object.keys(rk).find(k=>k!==st.me), theirs=pid?rk[pid]:{};
+  const items=r.items||[], pn=esc(partnerName());
+  const myHits=[0,1,2,3].filter(i=>mine.guess&&theirs.mine&&mine.guess[i]===theirs.mine[i]).length;
+  const theirHits=[0,1,2,3].filter(i=>theirs.guess&&mine.mine&&theirs.guess[i]===mine.mine[i]).length;
+  const total=myHits+theirHits;
+  SND.stop(); sfxOnce('rev'+r.id, total>=5?'match':'miss'); curView='rev'+r.id;
+  const col=(title,real,guess,who)=>`<div class="rcol"><b>${title}</b>${real?real.map((ix,i)=>{ const ok=guess&&guess[i]===ix;
+      return `<div class="wrow ${ok?'ok':''}"><span class="wmark">${i+1}</span><span><b>${esc(items[ix])}</b>${ok?'':`<small>${who} said: ${esc(guess&&guess[i]!==undefined?items[guess[i]]:'nothing')}</small>`}</span></div>`; }).join(''):'<div class="wrow"><span>(no answer)</span></div>'}</div>`;
+  render(`${header()}
+    <div class="stamp ${total>=5?'hit':'miss'}" style="font-size:40px">${total} of 8</div>
+    <p class="sub" style="text-align:center;font-weight:800;margin-bottom:6px">${total===8?'Perfect order. Unsettling. +8':total>=5?`You know each other. +${total}`:total>0?`Some work to do. +${total}`:'Total strangers. +0'}</p>
+    <div class="wlist">${col(`${pn}'s real order · you got ${myHits}`, theirs.mine, mine.guess, 'You')}${col(`Your order · ${pn} got ${theirHits}`, mine.mine, theirs.guess, pn)}</div>
+    <div class="spacer"></div>
+    <button class="btn" id="nx">${r.no>=st.rounds?'See who won':'Next round'}</button>`);
+  $('#nx').onclick=async()=>{ $('#nx').disabled=true; await rpc('cg_next',{p_token:token,p_code:st.code}); lastKey=''; tick(); };
+}
 
 /* ---------- Worse Edition: five quick "which is worse" pairs ---------- */
 let worseRound=null, worseAns=[];
